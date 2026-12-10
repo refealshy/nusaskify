@@ -20,4 +20,6 @@ export const config = {
   // Chunk sizes, in characters. See src/ingestion/chunk-structure.ts.
   chunkMaxChars: Number(env.CHUNK_MAX_CHARS ?? 1200),
   chunkMinChars: Number(env.CHUNK_MIN_CHARS ?? 100),
+  // How many chunks a search returns when the request does not say.
+  searchTopK: Number(env.SEARCH_TOP_K ?? 5),
 };

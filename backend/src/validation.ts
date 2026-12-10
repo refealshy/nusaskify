@@ -73,6 +73,64 @@ export function readUploadMetadata(body: unknown): UploadMetadata {
   return { title, docKey, version, validFrom, validTo };
 }
 
+export type SearchInput = {
+  question: string;
+  /** The documents to search in: at least one, no duplicates. */
+  documentIds: number[];
+  topK: number;
+  strategy: Strategy;
+};
+
+const MAX_QUESTION_CHARS = 1000;
+const MAX_DOCUMENT_IDS = 100;
+export const MAX_TOP_K = 20;
+const MAX_ID = 2_147_483_647; // ids are Postgres integers
+
+/**
+ * Reads the JSON body of a search: { question, document_ids, top_k, strategy }.
+ * `defaults` are used for what the body may leave out: top_k and strategy.
+ */
+export function readSearchInput(body: unknown, defaults: { topK: number; strategy: Strategy }): SearchInput {
+  const isObject = typeof body === 'object' && body !== null && !Array.isArray(body);
+  const fields = (isObject ? body : {}) as Record<string, unknown>;
+  const given = (name: string) => fields[name] !== undefined && fields[name] !== null;
+  const problems: ErrorDetail[] = [];
+  const problem = (field: string, message: string) => problems.push({ field, message });
+
+  const question = typeof fields.question === 'string' ? cleanText(fields.question) : '';
+  if (given('question') && typeof fields.question !== 'string') problem('question', 'question must be text');
+  else if (!question) problem('question', 'question is required');
+  else if (question.length > MAX_QUESTION_CHARS) {
+    problem('question', `question must be at most ${MAX_QUESTION_CHARS} characters`);
+  }
+
+  const isId = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_ID;
+  const ids = fields.document_ids;
+  if (!given('document_ids')) {
+    problem('document_ids', 'document_ids is required: the ids of the documents to search in');
+  } else if (!Array.isArray(ids) || !ids.every(isId)) {
+    problem('document_ids', 'document_ids must be a list of document ids (whole numbers from 1)');
+  } else if (ids.length === 0) {
+    problem('document_ids', 'document_ids is empty: select at least one document');
+  } else if (ids.length > MAX_DOCUMENT_IDS) {
+    problem('document_ids', `document_ids must hold at most ${MAX_DOCUMENT_IDS} ids`);
+  }
+  const documentIds = Array.isArray(ids) ? [...new Set(ids as number[])] : [];
+
+  const topK = given('top_k') ? fields.top_k : defaults.topK;
+  if (!Number.isInteger(topK) || (topK as number) < 1 || (topK as number) > MAX_TOP_K) {
+    problem('top_k', `top_k must be a whole number between 1 and ${MAX_TOP_K}`);
+  }
+
+  const strategy = given('strategy') ? STRATEGIES.find((known) => known === fields.strategy) : defaults.strategy;
+  if (!strategy) problem('strategy', `strategy must be one of: ${STRATEGIES.join(', ')}`);
+
+  if (problems.length > 0 || !strategy) {
+    throw new HttpError(400, 'invalid_request', problems.map((p) => p.message).join('; '), problems);
+  }
+  return { question, documentIds, topK: topK as number, strategy };
+}
+
 /** True for a real calendar date written as YYYY-MM-DD (so not 2026-02-30). */
 export function isDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

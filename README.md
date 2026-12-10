@@ -61,12 +61,14 @@ backend/               Express API
   src/config.ts        settings from the environment / .env, with defaults
   src/db.ts            Postgres connection pool (pgvector types registered)
   src/ollama.ts        Ollama client
-  src/embedding.ts     texts -> vectors, with the embedding model
+  src/embedding.ts     texts and questions -> vectors, with the embedding model
   src/openapi.ts       OpenAPI spec, built from @openapi comments in src/routes
   src/errors.ts        HttpError and the handler that turns errors into JSON responses
-  src/validation.ts    checks on what the client sends (upload metadata, ids)
+  src/validation.ts    checks on what the client sends (upload metadata, search input, ids)
   src/documents.ts     SQL for documents and chunks, including the version rule
-  src/middleware/      request middleware (tenant from the X-Tenant-Id header)
+  src/search.ts        semantic search: one SQL query that filters, then takes the top k
+  src/query-logs.ts    writes one query_logs row per question
+  src/middleware/      request middleware (tenant from the X-Tenant-Id header, JSON body)
   src/routes/          one file per group of endpoints
   src/ingestion/       upload pipeline: parse (PDF, DOCX) -> chunk -> embed -> store
   test/                unit tests, and the sample files they read (test/fixtures)

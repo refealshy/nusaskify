@@ -16,6 +16,7 @@ export const openapiSpec = swaggerJSDoc({
     },
     tags: [
       { name: 'Documents', description: 'Upload, list, inspect and delete policy documents' },
+      { name: 'Search', description: 'Find the chunks that match a question' },
       { name: 'System', description: 'Health check' },
     ],
     // Pieces the route files refer to with $ref.
@@ -83,6 +84,23 @@ export const openapiSpec = swaggerJSDoc({
             id: { type: 'integer', example: 12 },
             strategy: { $ref: '#/components/schemas/Strategy' },
             chunk_index: { type: 'integer', description: 'Position within the document, starting at 0.', example: 0 },
+            content: { type: 'string' },
+          },
+        },
+        RetrievedChunk: {
+          type: 'object',
+          description: 'A chunk found by a search, with the document it comes from.',
+          properties: {
+            id: { type: 'integer', description: 'Chunk id.', example: 12 },
+            document_id: { type: 'integer', example: 3 },
+            document_title: { type: 'string', example: 'Remote Work Policy' },
+            document_version: { type: 'integer', example: 2 },
+            chunk_index: { type: 'integer', description: 'Position within the document, starting at 0.', example: 1 },
+            score: {
+              type: 'number',
+              description: 'Cosine similarity between the question and the chunk. Higher means closer in meaning; 1 is the maximum.',
+              example: 0.6713,
+            },
             content: { type: 'string' },
           },
         },

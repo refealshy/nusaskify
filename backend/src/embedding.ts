@@ -4,6 +4,21 @@ import { ollama } from './ollama.js';
 
 const BATCH_SIZE = 32;
 
+// Qwen3 embedding models expect a question and a passage to be embedded differently:
+// the passage as it is, the question with a one-line task description in front. This
+// text is the one from the model's documentation; it belongs to EMBEDDING_MODEL, so
+// change the two together.
+const QUESTION_PREFIX = 'Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ';
+
+/**
+ * Turns a question into the vector that is compared with the chunk vectors. It uses
+ * the same model as the chunks: vectors of two different models cannot be compared.
+ */
+export async function embedQuestion(question: string): Promise<number[]> {
+  const [vector] = await embedTexts([QUESTION_PREFIX + question]);
+  return vector;
+}
+
 /**
  * Turns texts into vectors with the embedding model. Returns one vector per text, in
  * the same order.
