@@ -1,7 +1,10 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 
+/** One problem with one field of the request. */
+export type ErrorDetail = { field: string; message: string };
+
 /** Every error response has this JSON body. */
-export type ErrorBody = { error: { code: string; message: string } };
+export type ErrorBody = { error: { code: string; message: string; details?: ErrorDetail[] } };
 
 /**
  * An error meant for the client: an HTTP status, a stable machine-readable code,
@@ -10,12 +13,15 @@ export type ErrorBody = { error: { code: string; message: string } };
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Set when several fields are wrong at once, so a form can mark each one. */
+  readonly details?: ErrorDetail[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: ErrorDetail[]) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -33,7 +39,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 
   const known = toHttpError(err);
   if (known.status >= 500) console.error(err);
-  const body: ErrorBody = { error: { code: known.code, message: known.message } };
+  const body: ErrorBody = { error: { code: known.code, message: known.message, details: known.details } };
   res.status(known.status).json(body);
 };
 

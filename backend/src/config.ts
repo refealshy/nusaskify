@@ -15,4 +15,9 @@ export const config = {
   // Must equal the embedding model's output size and the vector(N) column.
   embeddingDim: Number(env.EMBEDDING_DIM ?? 1024),
   chatModel: env.CHAT_MODEL ?? 'qwen3:4b-instruct',
+  // Largest file POST /api/documents accepts.
+  maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 10) * 1024 * 1024,
+  // Chunk sizes, in characters. See src/ingestion/chunk-structure.ts.
+  chunkMaxChars: Number(env.CHUNK_MAX_CHARS ?? 1200),
+  chunkMinChars: Number(env.CHUNK_MIN_CHARS ?? 100),
 };

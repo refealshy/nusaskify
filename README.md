@@ -48,6 +48,7 @@ Every setting has a default that matches the steps above. To change one, copy `.
 | `pnpm dev` | Backend (port 3000) and frontend (port 5173) in watch mode |
 | `pnpm build` | Type-check and build both apps |
 | `pnpm typecheck` | Type-check both apps |
+| `pnpm test` | Unit tests of the backend: parsing, chunking, validation (no database or Ollama needed) |
 | `pnpm db:up` / `pnpm db:down` | Start / stop the database container (data is kept) |
 | `pnpm db:psql` | Open `psql` in the database |
 
@@ -60,10 +61,15 @@ backend/               Express API
   src/config.ts        settings from the environment / .env, with defaults
   src/db.ts            Postgres connection pool (pgvector types registered)
   src/ollama.ts        Ollama client
+  src/embedding.ts     texts -> vectors, with the embedding model
   src/openapi.ts       OpenAPI spec, built from @openapi comments in src/routes
   src/errors.ts        HttpError and the handler that turns errors into JSON responses
+  src/validation.ts    checks on what the client sends (upload metadata, ids)
+  src/documents.ts     SQL for documents and chunks, including the version rule
   src/middleware/      request middleware (tenant from the X-Tenant-Id header)
   src/routes/          one file per group of endpoints
+  src/ingestion/       upload pipeline: parse (PDF, DOCX) -> chunk -> embed -> store
+  test/                unit tests, and the sample files they read (test/fixtures)
 frontend/              React app; /api requests are proxied to the backend
 db/init/               SQL run when the database is first created: pgvector, then the tables
 compose.yaml           Postgres 18 + pgvector
