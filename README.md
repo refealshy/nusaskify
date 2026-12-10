@@ -1,0 +1,86 @@
+# NUSAskify
+
+Internal policy Q&A built with retrieval-augmented generation (RAG): upload policy documents, choose which ones to search, ask a question, and get an answer that cites the source chunks.
+
+NUS AI Training, RAG assignment.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Backend API | Node.js 22 + TypeScript, Express 5, Swagger UI (swagger-jsdoc + swagger-ui-express) |
+| Frontend | React 19 + Vite 8, TypeScript |
+| Database / vector store | PostgreSQL 18 + pgvector 1.0, in Docker |
+| Embedding model | `qwen3-embedding:0.6b` via Ollama (1024 dimensions) |
+| Chat model | `qwen3:4b-instruct` via Ollama |
+
+## Run locally
+
+Requires Node.js 22+, pnpm, Docker and [Ollama](https://ollama.com).
+
+```sh
+# 1. Models (once)
+ollama pull qwen3-embedding:0.6b
+ollama pull qwen3:4b-instruct
+
+# 2. Database: Postgres + pgvector on localhost:5432
+pnpm db:up
+
+# 3. Dependencies (once)
+pnpm install
+
+# 4. Backend and frontend, in watch mode
+pnpm dev
+```
+
+| URL | What |
+|---|---|
+| http://localhost:5173 | Web UI |
+| http://localhost:3000/api-docs | API docs (Swagger UI) |
+| http://localhost:3000/api/health | Health check: database, pgvector and Ollama models |
+
+Every setting has a default that matches the steps above. To change one, copy `.env.example` to `.env` and edit it.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Backend (port 3000) and frontend (port 5173) in watch mode |
+| `pnpm build` | Type-check and build both apps |
+| `pnpm typecheck` | Type-check both apps |
+| `pnpm db:up` / `pnpm db:down` | Start / stop the database container (data is kept) |
+| `pnpm db:psql` | Open `psql` in the database |
+
+The SQL files in `db/init/` run only when the database volume is first created. After changing them, recreate the database with `docker compose down -v` then `pnpm db:up`. This deletes all data.
+
+## Project structure
+
+```
+backend/               Express API
+  src/config.ts        settings from the environment / .env, with defaults
+  src/db.ts            Postgres connection pool (pgvector types registered)
+  src/ollama.ts        Ollama client
+  src/openapi.ts       OpenAPI spec, built from @openapi comments in src/routes
+  src/routes/          one file per group of endpoints
+frontend/              React app; /api requests are proxied to the backend
+db/init/               SQL run when the database is first created
+compose.yaml           Postgres 18 + pgvector
+```
+
+## Report
+
+### Flow diagram
+
+_TODO_
+
+### Database diagram
+
+_TODO_
+
+### Semantic vs. structure-based chunking
+
+_TODO_
+
+### Test results (TC1–TC8)
+
+_TODO_

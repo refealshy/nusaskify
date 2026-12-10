@@ -1,0 +1,27 @@
+name: nusaskify
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    container_name: nusaskify-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nusaskify
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18+ images keep data in /var/lib/postgresql/<major>/docker,
+      # so the volume is mounted on /var/lib/postgresql (not .../data).
+      - pgdata:/var/lib/postgresql
+      # *.sql files here run once, when the database is first created.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nusaskify"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
