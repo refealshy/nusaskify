@@ -61,9 +61,11 @@ backend/               Express API
   src/db.ts            Postgres connection pool (pgvector types registered)
   src/ollama.ts        Ollama client
   src/openapi.ts       OpenAPI spec, built from @openapi comments in src/routes
+  src/errors.ts        HttpError and the handler that turns errors into JSON responses
+  src/middleware/      request middleware (tenant from the X-Tenant-Id header)
   src/routes/          one file per group of endpoints
 frontend/              React app; /api requests are proxied to the backend
-db/init/               SQL run when the database is first created
+db/init/               SQL run when the database is first created: pgvector, then the tables
 compose.yaml           Postgres 18 + pgvector
 ```
 

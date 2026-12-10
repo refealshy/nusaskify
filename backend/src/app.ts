@@ -1,5 +1,7 @@
-import express, { type ErrorRequestHandler } from 'express';
+import express from 'express';
 import swaggerUi from 'swagger-ui-express';
+import { apiNotFound, errorHandler } from './errors.js';
+import { requireTenant } from './middleware/tenant.js';
 import { openapiSpec } from './openapi.js';
 import { healthRouter } from './routes/health.js';
 
@@ -15,14 +17,8 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
 app.use('/api', healthRouter);
 
-// Unknown /api routes get a JSON 404 instead of Express's HTML page.
-app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
+// Everything under these paths works on one tenant's data, so it needs the tenant header.
+app.use(['/api/documents', '/api/search', '/api/ask'], requireTenant);
 
-// Express 5 also routes rejected promises from async handlers here.
-const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ error: err instanceof Error ? err.message : 'Internal server error' });
-};
+app.use('/api', apiNotFound);
 app.use(errorHandler);
