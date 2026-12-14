@@ -70,7 +70,7 @@ backend/               Express API
   src/query-logs.ts    writes one query_logs row per question
   src/middleware/      request middleware (tenant from the X-Tenant-Id header, JSON body)
   src/routes/          one file per group of endpoints
-  src/ingestion/       upload pipeline: parse (PDF, DOCX) -> chunk -> embed -> store
+  src/ingestion/       upload pipeline: parse (PDF, DOCX) -> chunk (semantic and structure-based) -> embed -> store
   test/                unit tests, and the sample files they read (test/fixtures)
 frontend/              React app; /api requests are proxied to the backend
 db/init/               SQL run when the database is first created: pgvector, then the tables

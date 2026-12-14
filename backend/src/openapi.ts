@@ -43,7 +43,8 @@ export const openapiSpec = swaggerJSDoc({
         Strategy: {
           type: 'string',
           enum: ['structure', 'semantic'],
-          description: 'How a document was split into chunks: by its headings and paragraphs, or by changes in meaning.',
+          description:
+            'How a document was split into chunks: `structure` follows its headings and paragraphs, `semantic` cuts where the meaning changes.',
         },
         Document: {
           type: 'object',
@@ -73,7 +74,7 @@ export const openapiSpec = swaggerJSDoc({
             chunk_counts: {
               type: 'object',
               description: 'Number of chunks stored for each chunking strategy.',
-              properties: { structure: { type: 'integer', example: 8 }, semantic: { type: 'integer', example: 0 } },
+              properties: { structure: { type: 'integer', example: 8 }, semantic: { type: 'integer', example: 6 } },
             },
             created_at: { type: 'string', format: 'date-time' },
           },

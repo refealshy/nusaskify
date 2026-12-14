@@ -51,6 +51,12 @@ function documentNotFound(id: number): HttpError {
  *       Accepts a PDF or DOCX file with its metadata. The text is extracted, split into
  *       chunks, embedded and stored. Nothing is stored if any step fails.
  *
+ *       **Chunking.** Every document is chunked twice, and both sets of chunks are stored:
+ *       - `semantic`: the text is cut where the meaning changes, found by comparing the
+ *         embedding of each sentence with that of the next one;
+ *       - `structure`: the text is cut along its headings, or its paragraphs when it has
+ *         no headings.
+ *
  *       **Versions.** Documents with the same `doc_key` are versions of one policy. The
  *       highest version is `active`; every lower version is `expired`, whatever order they
  *       are uploaded in. Expired versions are kept but never used to answer questions.

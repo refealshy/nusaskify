@@ -58,7 +58,7 @@ export const searchRouter = Router();
  *               strategy:
  *                 allOf:
  *                   - $ref: '#/components/schemas/Strategy'
- *                 description: Which set of chunks to search in. Default `structure`.
+ *                 description: Which set of chunks to search in. Default `semantic`.
  *     responses:
  *       200:
  *         description: The best chunks, best first. The list is empty when no selected document may be used.

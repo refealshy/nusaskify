@@ -17,7 +17,7 @@ export const config = {
   chatModel: env.CHAT_MODEL ?? 'qwen3:4b-instruct',
   // Largest file POST /api/documents accepts.
   maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 10) * 1024 * 1024,
-  // Chunk sizes, in characters. See src/ingestion/chunk-structure.ts.
+  // Chunk sizes, in characters, for both strategies. See ChunkSizes in src/ingestion/chunk-structure.ts.
   chunkMaxChars: Number(env.CHUNK_MAX_CHARS ?? 1200),
   chunkMinChars: Number(env.CHUNK_MIN_CHARS ?? 100),
   // How many chunks a search returns when the request does not say.

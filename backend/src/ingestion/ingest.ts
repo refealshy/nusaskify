@@ -1,9 +1,18 @@
 import { config } from '../config.js';
-import { type Document, getDocument, saveDocument, versionExists, versionExistsError } from '../documents.js';
+import {
+  type Document,
+  getDocument,
+  type NewChunkSet,
+  saveDocument,
+  versionExists,
+  versionExistsError,
+} from '../documents.js';
 import { embedTexts } from '../embedding.js';
 import type { UploadMetadata } from '../validation.js';
+import { chunkBySemantics } from './chunk-semantic.js';
 import { chunkByStructure } from './chunk-structure.js';
 import { parseDocument, type UploadedFile } from './parse.js';
+import { STRATEGIES, type Strategy } from './strategies.js';
 
 export type IngestInput = {
   tenantId: string;
@@ -27,14 +36,22 @@ export async function ingestDocument({ tenantId, file, metadata }: IngestInput):
   // 1. Parse: file -> blocks of text (headings, paragraphs, list items).
   const { fileType, blocks } = await parseDocument(file);
 
-  // 2. Chunk: blocks -> chunks.
-  const structureChunks = chunkByStructure(blocks, {
-    maxChars: config.chunkMaxChars,
-    minChars: config.chunkMinChars,
-  });
+  // 2. Chunk: blocks -> chunks. Every document is chunked in both ways, so that the
+  //    two strategies can be compared on the same questions.
+  const sizes = { maxChars: config.chunkMaxChars, minChars: config.chunkMinChars };
+  const chunkTexts: Record<Strategy, string[]> = {
+    structure: chunkByStructure(blocks, sizes),
+    // Semantic chunking embeds every sentence to find where the meaning changes.
+    semantic: await chunkBySemantics(blocks, sizes, embedTexts),
+  };
 
   // 3. Embed: one vector per chunk.
-  const embeddings = await embedTexts(structureChunks);
+  const chunkSets: NewChunkSet[] = [];
+  for (const strategy of STRATEGIES) {
+    const contents = chunkTexts[strategy];
+    const embeddings = await embedTexts(contents);
+    chunkSets.push({ strategy, chunks: contents.map((content, i) => ({ content, embedding: embeddings[i] })) });
+  }
 
   // 4. Index: the document row and its chunks, with vectors, in one transaction.
   const documentId = await saveDocument(
@@ -48,12 +65,7 @@ export async function ingestDocument({ tenantId, file, metadata }: IngestInput):
       fileName: file.name,
       fileType,
     },
-    [
-      {
-        strategy: 'structure',
-        chunks: structureChunks.map((content, i) => ({ content, embedding: embeddings[i] })),
-      },
-    ],
+    chunkSets,
   );
 
   const document = await getDocument(tenantId, documentId);

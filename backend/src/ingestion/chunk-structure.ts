@@ -1,9 +1,15 @@
 import type { Block } from './blocks.js';
+import { cutAtSpaces, pack, splitSentences } from './split-text.js';
 
+/** The same limits for both chunking strategies, in characters. */
 export type ChunkSizes = {
-  /** A chunk is split before it grows beyond this many characters. */
+  /** A chunk is split before it grows beyond this size. */
   maxChars: number;
-  /** In a document without sections, a paragraph shorter than this joins its neighbour. */
+  /**
+   * Text shorter than this means little on its own, so it joins a neighbour. For
+   * structure-based chunking that is a short paragraph in a document without sections
+   * (a section is never merged with another); for semantic chunking, a short chunk.
+   */
   minChars: number;
 };
 
@@ -94,43 +100,6 @@ function splitLongText(text: string, limit: number): string[] {
   if (text.length <= limit) return [text];
   const sentences = splitSentences(text).flatMap((sentence) => cutAtSpaces(sentence, limit));
   return pack(sentences, limit, ' ');
-}
-
-/** Joins consecutive pieces for as long as the result stays within the limit. */
-function pack(pieces: string[], limit: number, separator: string): string[] {
-  const packed: string[] = [];
-  let current = '';
-  for (const piece of pieces) {
-    if (current && current.length + separator.length + piece.length > limit) {
-      packed.push(current);
-      current = piece;
-    } else {
-      current = current ? current + separator + piece : piece;
-    }
-  }
-  if (current) packed.push(current);
-  return packed;
-}
-
-// A fixed locale, so that the same text is split the same way on every machine.
-const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
-
-function splitSentences(text: string): string[] {
-  return [...sentenceSegmenter.segment(text)].map((part) => part.segment.trim()).filter((sentence) => sentence !== '');
-}
-
-/** Last resort for one "sentence" longer than the limit, e.g. a table dumped as text. */
-function cutAtSpaces(text: string, limit: number): string[] {
-  const pieces: string[] = [];
-  let rest = text;
-  while (rest.length > limit) {
-    const space = rest.lastIndexOf(' ', limit);
-    const cut = space > 0 ? space : limit;
-    pieces.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) pieces.push(rest);
-  return pieces;
 }
 
 /**
