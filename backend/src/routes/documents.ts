@@ -11,7 +11,15 @@ export const documentsRouter = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(), // the file is parsed straight from memory, never written to disk
-  limits: { fileSize: config.maxUploadBytes, files: 1 },
+  limits: {
+    fileSize: config.maxUploadBytes,
+    files: 1,
+    // The form has five short text fields. Without these limits it could bring any
+    // number of fields of a megabyte each, and all of them would be read into memory.
+    fields: 20,
+    fieldSize: 10 * 1024,
+    parts: 25,
+  },
   defParamCharset: 'utf8', // file names arrive as UTF-8; the default (latin1) garbles accented names
 });
 
@@ -74,13 +82,17 @@ function documentNotFound(id: number): HttpError {
  *               file:
  *                 type: string
  *                 format: binary
- *                 description: A PDF or DOCX file. Other types are rejected.
+ *                 description: >-
+ *                   A PDF or DOCX file. Other types are rejected. By default at most 10 MB
+ *                   (`MAX_UPLOAD_MB`) holding at most 1,000,000 characters of text (`MAX_DOCUMENT_CHARS`).
  *               title:
  *                 type: string
+ *                 maxLength: 200
  *                 example: Annual Leave Policy
  *               version:
  *                 type: integer
  *                 minimum: 1
+ *                 maximum: 999999
  *                 example: 1
  *               valid_from:
  *                 type: string
@@ -93,10 +105,12 @@ function documentNotFound(id: number): HttpError {
  *                 description: Last day the document is in effect. Leave out for no end date.
  *               doc_key:
  *                 type: string
+ *                 maxLength: 100
  *                 description: >-
  *                   Identifies the policy across its versions. Leave out to derive it from the
  *                   title ("Annual Leave Policy" becomes "annual-leave-policy"). It is always
- *                   stored in that form: lowercase letters, digits and hyphens.
+ *                   stored in that form: lowercase letters, digits and hyphens. A title whose
+ *                   key would be longer than 100 characters needs a `doc_key` to be given.
  *     responses:
  *       201:
  *         description: The document was ingested
@@ -109,7 +123,9 @@ function documentNotFound(id: number): HttpError {
  *                   $ref: '#/components/schemas/Document'
  *       400:
  *         description: >-
- *           `tenant_required`, `file_required`, `file_empty`, `invalid_upload`, or `invalid_metadata`
+ *           `tenant_required`, `tenant_invalid`, `file_required`, `file_empty`, `unexpected_file` (more
+ *           than one file, or a file in a field other than `file`), `invalid_upload` (the form
+ *           could not be read, or holds too many or too long fields), or `invalid_metadata`
  *           (metadata missing or wrong; `details` lists each field)
  *         content:
  *           application/json:
@@ -122,7 +138,7 @@ function documentNotFound(id: number): HttpError {
  *             schema:
  *               $ref: '#/components/schemas/Error'
  *       413:
- *         description: "`file_too_large`"
+ *         description: "`file_too_large`, or `document_too_long`: the file holds more text than is allowed"
  *         content:
  *           application/json:
  *             schema:
@@ -191,7 +207,7 @@ documentsRouter.post('/documents', receiveFile, async (req, res) => {
  *                   items:
  *                     $ref: '#/components/schemas/Document'
  *       400:
- *         description: "`tenant_required`"
+ *         description: "`tenant_required` or `tenant_invalid`"
  *         content:
  *           application/json:
  *             schema:
@@ -230,7 +246,7 @@ documentsRouter.get('/documents', async (req, res) => {
  *                   items:
  *                     $ref: '#/components/schemas/Chunk'
  *       400:
- *         description: "`tenant_required`, `invalid_id` or `invalid_strategy`"
+ *         description: "`tenant_required`, `tenant_invalid`, `invalid_id` or `invalid_strategy`"
  *         content:
  *           application/json:
  *             schema:
@@ -266,7 +282,7 @@ documentsRouter.get('/documents/:id/chunks', async (req, res) => {
  *       204:
  *         description: Deleted
  *       400:
- *         description: "`tenant_required` or `invalid_id`"
+ *         description: "`tenant_required`, `tenant_invalid` or `invalid_id`"
  *         content:
  *           application/json:
  *             schema:

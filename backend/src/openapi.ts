@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import swaggerJSDoc from 'swagger-jsdoc';
+import { config, MAX_TOP_K } from './config.js';
 
 // Route files document themselves with `@openapi` JSDoc blocks.
 // src/routes/*.ts in dev, dist/routes/*.js after a build.
@@ -12,11 +13,18 @@ export const openapiSpec = swaggerJSDoc({
     info: {
       title: 'NUSAskify API',
       version: '0.1.0',
-      description: 'Internal policy Q&A: upload policy documents, search them, and ask questions with citations.',
+      description: [
+        'Internal policy Q&A: upload policy documents, search them, and ask questions with citations.',
+        '**Errors.** Every error has the same body: `{ "error": { "code", "message", "details" } }`. ' +
+          '`code` is stable and meant for programs, `message` for people; `details` is there when the problem is in the fields that were sent. ' +
+          'Each endpoint lists the codes it can answer with. Besides those, any request can get 404 `not_found` (no such route), ' +
+          '500 `internal_error`, and `bad_request` for a body the server could not take in (for example 413 for JSON of more than 100 kB).',
+      ].join('\n\n'),
     },
     tags: [
       { name: 'Documents', description: 'Upload, list, inspect and delete policy documents' },
       { name: 'Search', description: 'Find the chunks that match a question' },
+      { name: 'Ask', description: 'Answer a question from the selected documents, with citations' },
       { name: 'System', description: 'Health check' },
     ],
     // Pieces the route files refer to with $ref.
@@ -27,7 +35,8 @@ export const openapiSpec = swaggerJSDoc({
           in: 'header',
           required: true,
           description:
-            'The tenant (company or department) the caller belongs to. A request only ever sees this tenant\'s documents.',
+            "The tenant (company or department) the caller belongs to. A request only ever sees this tenant's documents. " +
+            'Without it the answer is 400 `tenant_required`; longer than 100 characters, 400 `tenant_invalid`.',
           schema: { type: 'string', maxLength: 100 },
           example: 'nus-hr',
         },
@@ -36,7 +45,7 @@ export const openapiSpec = swaggerJSDoc({
           in: 'path',
           required: true,
           description: 'Document id, as returned by the list.',
-          schema: { type: 'integer', minimum: 1 },
+          schema: { type: 'integer', minimum: 1, maximum: 999999999 },
         },
       },
       schemas: {
@@ -105,6 +114,73 @@ export const openapiSpec = swaggerJSDoc({
             content: { type: 'string' },
           },
         },
+        QuestionRequest: {
+          type: 'object',
+          description: 'A question, and the documents to look for the answer in. The body of both `/api/search` and `/api/ask`.',
+          required: ['question', 'document_ids'],
+          properties: {
+            question: { type: 'string', maxLength: 1000, example: 'Can I work from home?' },
+            document_ids: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 100,
+              items: { type: 'integer', minimum: 1 },
+              description: 'The documents to search in, by id (see the document list).',
+              example: [1, 2],
+            },
+            top_k: {
+              type: 'integer',
+              minimum: 1,
+              maximum: MAX_TOP_K,
+              description: `How many chunks to retrieve at most. Default ${config.searchTopK} (\`SEARCH_TOP_K\`).`,
+              example: 3,
+            },
+            strategy: {
+              allOf: [{ $ref: '#/components/schemas/Strategy' }],
+              description: 'Which set of chunks to search in. Default `semantic`.',
+              example: 'semantic',
+            },
+          },
+        },
+        Citation: {
+          type: 'object',
+          description: 'Points at the chunk an answer is taken from: one of the retrieved chunks.',
+          properties: {
+            chunk_id: { type: 'integer', description: 'The `id` of an entry of `chunks`.', example: 12 },
+            document_id: { type: 'integer', example: 3 },
+            document_title: { type: 'string', example: 'Remote Work Policy' },
+            document_version: { type: 'integer', example: 2 },
+            chunk_index: { type: 'integer', description: 'Position within the document, starting at 0.', example: 1 },
+          },
+        },
+        Health: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean', description: 'True when everything below is ready.' },
+            database: {
+              type: 'object',
+              properties: {
+                ok: { type: 'boolean' },
+                pgvector: { type: 'string', description: 'Version of the vector extension. Present when ok.', example: '1.0.0' },
+                error: { type: 'string', description: 'Present when not ok.' },
+              },
+            },
+            ollama: {
+              type: 'object',
+              properties: {
+                ok: { type: 'boolean' },
+                host: { type: 'string', example: 'http://127.0.0.1:11434' },
+                missing: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'The configured models that are not pulled. Present when Ollama answered.',
+                  example: [],
+                },
+                error: { type: 'string', description: 'Present when Ollama did not answer.' },
+              },
+            },
+          },
+        },
         Error: {
           type: 'object',
           properties: {
@@ -115,7 +191,7 @@ export const openapiSpec = swaggerJSDoc({
                 message: { type: 'string', example: 'valid_from is required: the date the document takes effect (YYYY-MM-DD)' },
                 details: {
                   type: 'array',
-                  description: 'Present when several fields are wrong: one entry per field.',
+                  description: 'Present when the problem is in the fields that were sent: one entry per problem, with the field it is about.',
                   items: {
                     type: 'object',
                     properties: { field: { type: 'string' }, message: { type: 'string' } },

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { config } from '../src/config.js';
 import { HttpError } from '../src/errors.js';
 import { type Block, numberedListsToItems } from '../src/ingestion/blocks.js';
 import { htmlToBlocks } from '../src/ingestion/parse-docx.js';
@@ -15,6 +16,7 @@ const texts = (blocks: Block[], kind: Block['kind']) => blocks.filter((b) => b.k
 const rejects = (status: number, code: string) => (err: unknown) =>
   err instanceof HttpError && err.status === status && err.code === code;
 
+const ZIP_START = Buffer.from([0x50, 0x4b, 0x03, 0x04]); // every ZIP file starts with these bytes
 const heading = (text: string): Block => ({ kind: 'heading', text });
 const paragraph = (text: string): Block => ({ kind: 'paragraph', text });
 
@@ -107,6 +109,27 @@ test('DOCX without heading styles: auto-numbered headings, a table and hand-type
   assert.deepEqual(rows, ['Expense | Limit per day', 'Meals | 50 dollars', 'Hotel | 180 dollars']);
 });
 
+test('DOCX: a table inside a table cell loses nothing of either table', () => {
+  const cell = (...content: string[]) => `<td>${content.join('')}</td>`;
+  const inner =
+    `<table><tr>${cell('<p>Directors</p>')}${cell('<p>Business class</p>')}</tr>` +
+    `<tr>${cell('<p>Staff</p>')}${cell('<p>Economy class</p>')}</tr></table>`;
+  const html =
+    '<p>Flights are booked in these classes.</p>' +
+    `<table><tr>${cell('<p>Travel class</p>')}${cell('<p>Allowed for:</p>', inner, '<p>Upgrades are paid privately.</p>')}` +
+    `${cell('<p>Approved by the director</p>')}</tr></table>` +
+    '<p>Trains are booked in second class.</p>';
+
+  assert.deepEqual(texts(htmlToBlocks(html), 'paragraph'), [
+    'Flights are booked in these classes.',
+    // The rows of the inner table come first: they end first.
+    'Directors | Business class',
+    'Staff | Economy class',
+    'Travel class | Allowed for: Upgrades are paid privately. | Approved by the director',
+    'Trains are booked in second class.',
+  ]);
+});
+
 // ---------- which files are accepted ----------
 
 test('the file type comes from the content, not from the name', async () => {
@@ -117,10 +140,23 @@ test('the file type comes from the content, not from the name', async () => {
   assert.equal(detectFileType({ name: 'renamed.pdf', buffer: docx }), 'docx');
 });
 
+test('a DOCX is known by how it is built, not by the name of the part that holds its text', () => {
+  // The names of the files inside a ZIP, as they stand in its bytes.
+  const zipOf = (...names: string[]) => Buffer.concat([ZIP_START, Buffer.from(names.join('\0'))]);
+
+  // Some programs save the text as word/document2.xml.
+  assert.equal(detectFileType({ name: 'policy.docx', buffer: zipOf('[Content_Types].xml', '_rels/.rels', 'word/document2.xml') }), 'docx');
+  // A spreadsheet is built the same way, around xl/ instead of word/.
+  const unsupported = rejects(415, 'unsupported_file_type');
+  assert.throws(() => detectFileType({ name: 'budget.xlsx', buffer: zipOf('[Content_Types].xml', 'xl/workbook.xml') }), unsupported);
+  // A plain ZIP with a folder that happens to be called word/.
+  assert.throws(() => detectFileType({ name: 'archive.zip', buffer: zipOf('word/notes.txt') }), unsupported);
+});
+
 test('other file types are rejected with a clear error', () => {
   const unsupported = rejects(415, 'unsupported_file_type');
   const text = Buffer.from('Annual leave: 14 days per year.');
-  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('xl/workbook.xml')]);
+  const zip = Buffer.concat([ZIP_START, Buffer.from('xl/workbook.xml')]);
   const oldWord = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(64)]);
 
   assert.throws(() => detectFileType({ name: 'notes.txt', buffer: text }), unsupported);
@@ -134,7 +170,7 @@ test('other file types are rejected with a clear error', () => {
 
 test('a damaged file is rejected', async () => {
   const brokenPdf = Buffer.from('%PDF-1.7\nthis is not really a PDF');
-  const brokenDocx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('word/document.xml, cut off')]);
+  const brokenDocx = Buffer.concat([ZIP_START, Buffer.from('[Content_Types].xml word/document.xml, cut off')]);
   const unreadable = rejects(422, 'file_unreadable');
 
   await assert.rejects(parseDocument({ name: 'broken.pdf', buffer: brokenPdf }), unreadable);
@@ -151,6 +187,24 @@ test('a file with no text in it, like a scanned PDF, is rejected', async () => {
       'trailer<</Root 1 0 R>>\n%%EOF\n',
   );
   await assert.rejects(parseDocument({ name: 'scan.pdf', buffer: emptyPage }), rejects(422, 'file_has_no_text'));
+});
+
+test('a file with more text than the limit is rejected, however small the file is', async (t) => {
+  const limit = config.maxDocumentChars;
+  t.after(() => {
+    config.maxDocumentChars = limit;
+  });
+  const file = { name: 'remote-work-policy.docx', buffer: await fixture('remote-work-policy.docx') };
+  const textLength = (await parseDocument(file)).blocks.reduce((sum, block) => sum + block.text.length, 0);
+
+  config.maxDocumentChars = textLength; // exactly as much as it holds: accepted
+  await parseDocument(file);
+  config.maxDocumentChars = textLength - 1;
+  await assert.rejects(parseDocument(file), (err) => {
+    assert.ok(rejects(413, 'document_too_long')(err));
+    assert.match((err as Error).message, new RegExp(`holds ${textLength} characters of text`));
+    return true;
+  });
 });
 
 test('invisible characters are removed from extracted text', () => {
@@ -172,6 +226,32 @@ test('PDF pages: repeated header and footer lines and page numbers are removed',
     ['Hotels are booked the same way.', 'Keep all receipts.'],
     ['Claims are paid monthly.'],
   ]);
+});
+
+test('PDF pages: a number at the edge of a page stays, unless it counts the pages', () => {
+  // A file of one page that ends with the last cell of a table.
+  const onePage = [['Daily limits', 'Meals, per day, in dollars:', '50', 'Hotel, per night, in dollars:', '180']];
+  assert.deepEqual(dropPageFurniture(onePage), onePage);
+
+  // A year under the title on one page, a table cell at the foot of the next: two
+  // numbers at the edge of two pages out of three, but they do not count the pages.
+  const noPageNumbers = [
+    ['Expense Claims Policy', '2026', 'Travel is booked through the travel desk.', 'Flights need approval.'],
+    ['Hotels are booked the same way.', 'The limit per night, in dollars, is:', '180'],
+    ['Claims are paid monthly.', 'Keep all receipts.', 'Questions go to the finance team.'],
+  ];
+  assert.deepEqual(dropPageFurniture(noPageNumbers), noPageNumbers);
+
+  // Bare page numbers at the foot of every page are still page numbers.
+  const numbered = [
+    ['Travel is booked through the travel desk.', 'Flights need approval.', '1'],
+    ['Hotels are booked the same way.', 'The limit per night, in dollars, is 180.', '2'],
+    ['Claims are paid monthly.', 'Keep all receipts.', '- 3 -'],
+  ];
+  assert.deepEqual(
+    dropPageFurniture(numbered),
+    numbered.map((lines) => lines.slice(0, -1)),
+  );
 });
 
 test('PDF lines: a paragraph ends at a short line that closes a sentence', () => {

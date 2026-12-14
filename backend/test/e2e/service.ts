@@ -19,6 +19,14 @@ export function serviceChecks({ api }: Environment) {
     assert.match(res.contentType ?? '', /^application\/json/);
   });
 
+  test("an address with a broken % code is the caller's mistake: 400, not a server error", async () => {
+    // "50%" is not a %XX code at all; "%FF" is one, but not of a character.
+    assertError(await api('GET', '/api/documents/50%/chunks'), 400, 'bad_request');
+    assertError(await api('DELETE', '/api/documents/%FF'), 400, 'bad_request');
+    // Written correctly, the same "50%" is simply not an id.
+    assertError(await api('GET', '/api/documents/50%25/chunks'), 400, 'invalid_id');
+  });
+
   test('a tenant name longer than 100 characters is refused', async () => {
     assertError(await api('GET', '/api/documents', { tenant: 'x'.repeat(101) }), 400, 'tenant_invalid');
   });

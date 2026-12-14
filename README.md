@@ -48,8 +48,8 @@ Every setting has a default that matches the steps above. To change one, copy `.
 | `pnpm dev` | Backend (port 3000) and frontend (port 5173) in watch mode |
 | `pnpm build` | Type-check and build both apps |
 | `pnpm typecheck` | Type-check both apps |
-| `pnpm test` | Unit tests of the backend: parsing, chunking, validation (no database or Ollama needed) |
-| `pnpm test:e2e` | End-to-end checks of the whole API, run for real: upload, versions, tenants, search, both chunking strategies, failures (needs `pnpm db:up` and Ollama with both models) |
+| `pnpm test` | Unit tests of the backend: parsing, chunking, validation, settings, checking the chat model's reply (no database or Ollama needed) |
+| `pnpm test:e2e` | End-to-end checks of the whole API, run for real: upload, versions, tenants, search, answers with citations, both chunking strategies, failures (needs `pnpm db:up` and Ollama with both models) |
 | `pnpm db:up` / `pnpm db:down` | Start / stop the database container (data is kept) |
 | `pnpm db:psql` | Open `psql` in the database |
 
@@ -70,6 +70,7 @@ backend/               Express API
   src/validation.ts    checks on what the client sends (upload metadata, search input, ids)
   src/documents.ts     SQL for documents and chunks, including the version rule
   src/search.ts        semantic search: one SQL query that filters, then takes the top k
+  src/answer.ts        retrieved chunks -> an answer with checked citations, or "not enough information"
   src/query-logs.ts    writes one query_logs row per question
   src/middleware/      request middleware (tenant from the X-Tenant-Id header, JSON body)
   src/routes/          one file per group of endpoints

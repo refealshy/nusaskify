@@ -51,26 +51,38 @@ const PAGE_COUNTER = /\bpage\s+\d+|\b\d+\s*(of|\/)\s*\d+\b/i;
 
 /**
  * Removes running headers, footers and page numbers: lines at the top or bottom of a
- * page that are only a page number, or that repeat on most pages. Left in, they would
- * end up in the middle of a paragraph that continues on the next page.
+ * page that repeat on most pages. Left in, they would end up in the middle of a
+ * paragraph that continues on the next page.
+ *
+ * A line is not removed for looking like a page number alone. "180" as the last line of
+ * a page can just as well be the last cell of a table, and losing it would lose the
+ * number someone asks about. A page number is told by what it does: it is there on most
+ * pages, and it goes up by one from each page to the next. In a file of one page
+ * nothing is removed.
  */
 export function dropPageFurniture(pages: string[][]): string[][] {
   const isEdge = (index: number, count: number) => index < EDGE_LINES || index >= count - EDGE_LINES;
-  // "Page 1 of 9" and "Page 2 of 9" are the same footer, so digits are ignored in lines
-  // that carry a page counter. Other lines must repeat exactly.
-  const key = (line: string) => (PAGE_COUNTER.test(line) ? line.replace(/\d+/g, '#') : line);
+  // What makes two lines "the same line", given the page (counted from 0) each is on.
+  const key = (line: string, page: number) => {
+    // A page number, in any form: "7", "Page 7 of 9", "- 7 -". Take away how far into
+    // the file its page is, and every page number of one numbering leaves the same
+    // rest: 1 for "1", "2", "3" on the first three pages. "2026" on the first page and
+    // "180" on the second leave 2026 and 179.
+    if (PAGE_NUMBER.test(line)) return `#page number ${Number(/\d+/.exec(line)?.[0]) - page}`;
+    // Footers that differ only in their page counter, like "ACME - Page 1 of 9" and
+    // "ACME - Page 2 of 9". Other lines must repeat exactly.
+    return PAGE_COUNTER.test(line) ? line.replace(/\d+/g, '#') : line;
+  };
 
   const pagesWithLine = new Map<string, number>();
-  for (const lines of pages) {
-    const edgeKeys = new Set(lines.filter((_, i) => isEdge(i, lines.length)).map(key));
+  pages.forEach((lines, page) => {
+    const edgeKeys = new Set(lines.filter((_, i) => isEdge(i, lines.length)).map((line) => key(line, page)));
     for (const k of edgeKeys) pagesWithLine.set(k, (pagesWithLine.get(k) ?? 0) + 1);
-  }
+  });
   const needed = Math.max(2, Math.ceil(pages.length * 0.6));
-  const repeats = (line: string) => (pagesWithLine.get(key(line)) ?? 0) >= needed;
+  const repeats = (line: string, page: number) => (pagesWithLine.get(key(line, page)) ?? 0) >= needed;
 
-  return pages.map((lines) =>
-    lines.filter((line, i) => !(isEdge(i, lines.length) && (PAGE_NUMBER.test(line) || repeats(line)))),
-  );
+  return pages.map((lines, page) => lines.filter((line, i) => !(isEdge(i, lines.length) && repeats(line, page))));
 }
 
 /**

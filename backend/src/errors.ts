@@ -54,6 +54,12 @@ function toHttpError(err: unknown): HttpError {
       : new HttpError(err.status, 'bad_request', err.message);
   }
 
+  // A "%" in the address that does not start a valid %XX code, as in /api/documents/50%.
+  // Express reports it with status 400, but without the `expose` flag looked for above.
+  if (err instanceof URIError && (err as { status?: unknown }).status === 400) {
+    return new HttpError(400, 'bad_request', 'The address holds a "%" that is not part of a valid %XX code');
+  }
+
   // Anything else is a bug or an outage: log it, and do not leak details to the client.
   return new HttpError(500, 'internal_error', 'Internal server error');
 }

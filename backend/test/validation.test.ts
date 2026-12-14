@@ -77,6 +77,25 @@ test('a doc_key is made of lowercase letters, digits and hyphens', () => {
   assert.equal(readUploadMetadata({ ...valid, title: '休暇規程', doc_key: 'leave' }).docKey, 'leave');
 });
 
+test('a title too long to make a doc_key from needs one given: two long titles must not share a key by accident', () => {
+  const start = 'Policy on travel, accommodation and daily allowances for business trips abroad, for the staff of the Faculty of ';
+  assert.ok(slugify(start).length > 100);
+  // Cut to 100 characters, these two titles would get the same key and count as two versions of one policy.
+  assert.deepEqual(rejectedFields({ ...valid, title: `${start}Engineering` }), ['doc_key']);
+  assert.deepEqual(rejectedFields({ ...valid, title: `${start}Medicine` }), ['doc_key']);
+  assert.equal(readUploadMetadata({ ...valid, title: `${start}Medicine`, doc_key: 'travel-medicine' }).docKey, 'travel-medicine');
+
+  // A title that is itself too long is reported as that, once.
+  assert.deepEqual(rejectedFields({ ...valid, title: 'a'.repeat(201) }), ['title']);
+  // The longest title there may be is fine, once it comes with a key.
+  assert.equal(readUploadMetadata({ ...valid, title: 'a'.repeat(200), doc_key: 'a' }).docKey, 'a');
+
+  // A key of exactly 100 characters is the longest one, made or given.
+  assert.equal(readUploadMetadata({ ...valid, title: 'a'.repeat(100) }).docKey, 'a'.repeat(100));
+  assert.deepEqual(rejectedFields({ ...valid, title: 'a'.repeat(101) }), ['doc_key']);
+  assert.deepEqual(rejectedFields({ ...valid, doc_key: 'a'.repeat(101) }), ['doc_key']);
+});
+
 test('a search needs a question and at least one document; top_k and strategy have defaults', () => {
   assert.deepEqual(readSearchInput({ question: '  Can I work\nfrom home? ', document_ids: [2, 1, 2] }, searchDefaults), {
     question: 'Can I work from home?',

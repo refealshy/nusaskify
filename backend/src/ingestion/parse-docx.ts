@@ -58,7 +58,9 @@ export function htmlToBlocks(html: string): Block[] {
   let text = ''; // text of the block being read
   let boldText = ''; // the part of it that is bold
   let boldDepth = 0;
-  let row: string[] | null = null; // cells of the table row being read
+  // The table rows being read, innermost last: a cell can hold a table of its own.
+  // `outerText` is what the cell around that inner table had said so far.
+  const openRows: { cells: string[]; outerText: string }[] = [];
 
   const emit = (kind: Block['kind']) => {
     const clean = cleanText(text);
@@ -135,15 +137,20 @@ export function htmlToBlocks(html: string): Block[] {
       }
     } else if (tag === 'tr') {
       if (closing) {
-        const cells = (row ?? []).filter((cell) => cell !== '');
+        const row = openRows.pop();
+        const cells = (row?.cells ?? []).filter((cell) => cell !== '');
         if (cells.length > 0) blocks.push({ kind: 'paragraph', text: cells.join(' | ') });
-        row = null;
+        // Back in the cell around this table, if there is one: go on with its text.
+        text = row?.outerText ?? '';
+        boldText = '';
       } else {
-        row = [];
+        openRows.push({ cells: [], outerText: text });
+        text = '';
+        boldText = '';
       }
     } else if (tag === 'td' || tag === 'th') {
       if (closing) {
-        row?.push(cleanText(text));
+        openRows.at(-1)?.cells.push(cleanText(text));
         text = '';
         boldText = '';
       }
@@ -151,7 +158,7 @@ export function htmlToBlocks(html: string): Block[] {
       if (closing) emit('heading');
     } else if (tag === 'p' && closing) {
       // Inside a table cell or a list item, the paragraph is part of that cell or item.
-      if (row || inList) text += ' ';
+      if (openRows.length > 0 || inList) text += ' ';
       else emit('paragraph');
     }
   }

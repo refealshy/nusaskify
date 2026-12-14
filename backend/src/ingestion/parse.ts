@@ -1,3 +1,4 @@
+import { config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { Block } from './blocks.js';
 import { parseDocx } from './parse-docx.js';
@@ -22,6 +23,16 @@ export async function parseDocument(file: UploadedFile): Promise<ParsedDocument>
       'No text could be extracted from the file. If it is a scanned PDF, it is a picture of text and needs OCR first.',
     );
   }
+  // The size of the file says little about the amount of text: a DOCX is compressed,
+  // and 30 kB of it can unpack to millions of characters. Every sentence of that text
+  // would be embedded, so the text has a limit of its own.
+  if (textLength > config.maxDocumentChars) {
+    throw new HttpError(
+      413,
+      'document_too_long',
+      `The file holds ${textLength} characters of text. The limit is ${config.maxDocumentChars} (MAX_DOCUMENT_CHARS).`,
+    );
+  }
   return { fileType, blocks };
 }
 
@@ -36,16 +47,18 @@ export function detectFileType(file: UploadedFile): FileType {
   const { buffer, name } = file;
   if (buffer.subarray(0, 1024).includes('%PDF-')) return 'pdf';
 
-  // A DOCX is a ZIP archive that contains word/document.xml. XLSX, PPTX and plain ZIP
-  // files share the ZIP signature but not that entry.
+  // A DOCX is a ZIP archive made the Office way: it lists its parts in [Content_Types].xml
+  // and keeps the document under word/. Usually that is word/document.xml, but the name
+  // is free. XLSX and PPTX files are made the same way, with xl/ and ppt/ instead. A ZIP
+  // stores the names of its files as plain text, so they can be looked for in the bytes.
   const start = buffer.subarray(0, 4);
-  if (start.equals(ZIP_MAGIC) && buffer.includes('word/document.xml')) return 'docx';
+  if (start.equals(ZIP_MAGIC) && buffer.includes('[Content_Types].xml') && buffer.includes('word/')) return 'docx';
 
   if (start.equals(OLD_OFFICE_MAGIC)) {
     throw new HttpError(
       415,
       'unsupported_file_type',
-      `"${name}" is in an old Office format. Save it as .docx and upload it again.`,
+      `"${name}" is in an old Office format (.doc), or is protected with a password. Save it as .docx, without a password, and upload it again.`,
     );
   }
   throw new HttpError(

@@ -11,11 +11,20 @@ export const healthRouter = Router();
  *   get:
  *     summary: Check that the database (with pgvector) and Ollama (with the configured models) are ready
  *     tags: [System]
+ *     description: The one endpoint that needs no `X-Tenant-Id` header.
  *     responses:
  *       200:
  *         description: Database and Ollama are ready
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Health'
  *       503:
- *         description: Something is not ready; the body says what
+ *         description: Something is not ready. The same body, with `ok` false and an `error` or `missing` that says what.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Health'
  */
 healthRouter.get('/health', async (_req, res) => {
   const [database, models] = await Promise.all([checkDatabase(), checkOllama()]);
@@ -40,7 +49,9 @@ async function checkOllama() {
   try {
     const { models } = await ollama.list();
     const pulled = new Set(models.map((m) => m.name));
-    const missing = [config.embeddingModel, config.chatModel].filter((m) => !pulled.has(m));
+    // Ollama lists a model that was pulled as "llama3.2" under the name "llama3.2:latest".
+    const withTag = (model: string) => (/:[^/]*$/.test(model) ? model : `${model}:latest`);
+    const missing = [config.embeddingModel, config.chatModel].filter((m) => !pulled.has(withTag(m)));
     return { ok: missing.length === 0, host: config.ollamaHost, missing };
   } catch (err) {
     return { ok: false, host: config.ollamaHost, error: errorMessage(err) };

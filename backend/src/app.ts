@@ -3,6 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 import { apiNotFound, errorHandler } from './errors.js';
 import { requireTenant } from './middleware/tenant.js';
 import { openapiSpec } from './openapi.js';
+import { askRouter } from './routes/ask.js';
 import { documentsRouter } from './routes/documents.js';
 import { healthRouter } from './routes/health.js';
 import { searchRouter } from './routes/search.js';
@@ -23,6 +24,7 @@ app.use('/api', healthRouter);
 app.use(['/api/documents', '/api/search', '/api/ask'], requireTenant);
 app.use('/api', documentsRouter);
 app.use('/api', searchRouter);
+app.use('/api', askRouter);
 
 app.use('/api', apiNotFound);
 app.use(errorHandler);

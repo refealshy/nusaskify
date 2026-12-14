@@ -1,3 +1,4 @@
+import { MAX_TOP_K } from './config.js';
 import { type ErrorDetail, HttpError } from './errors.js';
 import { STRATEGIES, type Strategy } from './ingestion/strategies.js';
 import { cleanText } from './text.js';
@@ -13,6 +14,7 @@ export type UploadMetadata = {
   validTo: string | null;
 };
 
+const MAX_TITLE_CHARS = 200;
 const MAX_DOC_KEY_CHARS = 100;
 
 /**
@@ -36,7 +38,7 @@ export function readUploadMetadata(body: unknown): UploadMetadata {
 
   const title = text('title');
   if (!title) problem('title', 'title is required');
-  else if (title.length > 200) problem('title', 'title must be at most 200 characters');
+  else if (title.length > MAX_TITLE_CHARS) problem('title', `title must be at most ${MAX_TITLE_CHARS} characters`);
 
   const rawVersion = text('version');
   const version = /^\d{1,6}$/.test(rawVersion) ? Number(rawVersion) : Number.NaN;
@@ -56,15 +58,22 @@ export function readUploadMetadata(body: unknown): UploadMetadata {
 
   // Without a doc_key, documents with the same title are versions of the same policy.
   const givenKey = text('doc_key');
-  const docKey = slugify(givenKey || title)
-    .slice(0, MAX_DOC_KEY_CHARS)
-    .replace(/-+$/, '');
-  if (givenKey.length > MAX_DOC_KEY_CHARS) {
-    problem('doc_key', `doc_key must be at most ${MAX_DOC_KEY_CHARS} characters`);
-  } else if (givenKey && !docKey) {
-    problem('doc_key', 'doc_key must contain letters (a-z) or digits');
+  const docKey = slugify(givenKey || title);
+  if (givenKey) {
+    if (givenKey.length > MAX_DOC_KEY_CHARS || docKey.length > MAX_DOC_KEY_CHARS) {
+      problem('doc_key', `doc_key must be at most ${MAX_DOC_KEY_CHARS} characters`);
+    } else if (!docKey) {
+      problem('doc_key', 'doc_key must contain letters (a-z) or digits');
+    }
   } else if (title && !docKey) {
     problem('doc_key', 'doc_key is required for this title, because the title has no letters (a-z) or digits to make one from');
+  } else if (docKey.length > MAX_DOC_KEY_CHARS && title.length <= MAX_TITLE_CHARS) {
+    // Cutting the key to size instead would give two long titles that start alike the
+    // same key, and so make them versions of one policy.
+    problem(
+      'doc_key',
+      `doc_key is required for this title, because the key made from the title would be longer than ${MAX_DOC_KEY_CHARS} characters`,
+    );
   }
 
   if (problems.length > 0) {
@@ -83,7 +92,6 @@ export type SearchInput = {
 
 const MAX_QUESTION_CHARS = 1000;
 const MAX_DOCUMENT_IDS = 100;
-export const MAX_TOP_K = 20;
 const MAX_ID = 2_147_483_647; // ids are Postgres integers
 
 /**

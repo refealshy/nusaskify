@@ -127,6 +127,11 @@ export function versionExistsError(docKey: string, version: number): HttpError {
 export async function saveDocument(doc: NewDocument, chunkSets: NewChunkSet[]): Promise<number> {
   const policy = [doc.tenantId, doc.docKey];
   const client = await pool.connect();
+  // While a connection is out of the pool, a lost connection is reported on the
+  // connection itself, and again nobody listening would end the process. The query
+  // that was running fails too, and that failure is the one that gets handled.
+  const alreadyReported = () => {};
+  client.on('error', alreadyReported);
   try {
     await client.query('BEGIN');
     // One upload at a time per policy. Without this, two uploads running together
@@ -183,6 +188,7 @@ export async function saveDocument(doc: NewDocument, chunkSets: NewChunkSet[]): 
     if ((err as { code?: string }).code === '23505') throw versionExistsError(doc.docKey, doc.version);
     throw err;
   } finally {
+    client.removeListener('error', alreadyReported);
     client.release();
   }
 }

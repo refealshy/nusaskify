@@ -12,7 +12,7 @@ import {
 } from './environment.js';
 import { assertError, range } from './helpers.js';
 
-export function documentChecks({ api, upload, sql, reset, fixture }: Environment) {
+export function documentChecks({ api, upload, sql, reset, fixture, app }: Environment) {
   // The four sample files, read once before the first check.
   let leavePdf: Buffer;
   let laptopPdf: Buffer;
@@ -269,6 +269,25 @@ export function documentChecks({ api, upload, sql, reset, fixture }: Environment
         code: 'file_too_large',
       },
       { what: 'a version that is already stored', send: () => upload(leave, pdf('again.pdf')), status: 409, code: 'version_exists' },
+      {
+        what: 'a title too long to make a doc_key from, with no doc_key given',
+        send: () => upload({ ...version3, title: `Policy on ${'travel and accommodation '.repeat(5)}abroad` }, pdf()),
+        status: 400,
+        code: 'invalid_metadata',
+        fields: ['doc_key'],
+      },
+      {
+        what: 'a form field of more than 10 kB',
+        send: () => upload({ ...version3, title: 'x'.repeat(11 * 1024) }, pdf()),
+        status: 400,
+        code: 'invalid_upload',
+      },
+      {
+        what: 'more than 20 form fields',
+        send: () => upload({ ...version3, ...Object.fromEntries(range(21).map((i) => [`extra_${i}`, 'x'])) }, pdf()),
+        status: 400,
+        code: 'invalid_upload',
+      },
     ];
     for (const { what, send, status, code, fields, says } of refused) {
       test(`refused: ${what}`, async (t) => {
@@ -278,6 +297,16 @@ export function documentChecks({ api, upload, sql, reset, fixture }: Environment
         if (says) assert.match(res.body.error.message, says);
       });
     }
+
+    test('refused: a file that holds more text than the limit, however small the file is', async (t) => {
+      t.after(() => {
+        app.config.maxDocumentChars = SETTINGS.maxDocumentChars;
+      });
+      app.config.maxDocumentChars = 1000; // the leave policy holds about 1,900 characters
+      const res = await upload(version3, pdf());
+      assertError(res, 413, 'document_too_long');
+      assert.match(res.body.error.message, /The limit is 1000/);
+    });
 
     test('none of them left anything in the database', async () => {
       assert.deepEqual({ documents: await countRows('documents'), chunks: await countRows('chunks') }, stored);

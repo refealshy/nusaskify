@@ -10,6 +10,7 @@
 // build on what the checks before it stored.
 import { after, describe } from 'node:test';
 import { apiDocsChecks } from './api-docs.js';
+import { askChecks } from './ask.js';
 import { chunkingChecks } from './chunking.js';
 import { documentChecks } from './documents.js';
 import { startEnvironment } from './environment.js';
@@ -31,6 +32,7 @@ describe('service', () => serviceChecks(env));
 describe('database schema', () => schemaChecks(env));
 describe('documents', () => documentChecks(env));
 describe('search', () => searchChecks(env));
+describe('ask', () => askChecks(env));
 describe('chunking strategies', () => chunkingChecks(env));
 describe('retrieval, strategy by strategy', () => retrievalChecks(env));
 describe('when something fails', () => failureChecks(env));

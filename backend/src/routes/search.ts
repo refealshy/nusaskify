@@ -24,7 +24,7 @@ export const searchRouter = Router();
  *       - documents in effect today only: the newest version of a policy, inside its validity
  *         period. Expired versions are skipped even when they are listed.
  *
- *       Every call is recorded in the `query_logs` table.
+ *       Every call that gets a 200 is recorded in the `query_logs` table.
  *     tags: [Search]
  *     parameters:
  *       - $ref: '#/components/parameters/TenantId'
@@ -33,32 +33,7 @@ export const searchRouter = Router();
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [question, document_ids]
- *             properties:
- *               question:
- *                 type: string
- *                 maxLength: 1000
- *                 example: Can I work from home?
- *               document_ids:
- *                 type: array
- *                 minItems: 1
- *                 maxItems: 100
- *                 items:
- *                   type: integer
- *                   minimum: 1
- *                 description: The documents to search in, by id (see the document list).
- *                 example: [1, 2]
- *               top_k:
- *                 type: integer
- *                 minimum: 1
- *                 maximum: 20
- *                 description: How many chunks to return at most. Default 5 (`SEARCH_TOP_K`).
- *                 example: 3
- *               strategy:
- *                 allOf:
- *                   - $ref: '#/components/schemas/Strategy'
- *                 description: Which set of chunks to search in. Default `semantic`.
+ *             $ref: '#/components/schemas/QuestionRequest'
  *     responses:
  *       200:
  *         description: The best chunks, best first. The list is empty when no selected document may be used.
@@ -82,8 +57,8 @@ export const searchRouter = Router();
  *                   example: 17
  *       400:
  *         description: >-
- *           `tenant_required`, `invalid_json`, or `invalid_request` (a field is missing or wrong;
- *           `details` lists each one)
+ *           `tenant_required`, `tenant_invalid`, `invalid_json`, or `invalid_request` (a field is
+ *           missing or wrong; `details` lists each one)
  *         content:
  *           application/json:
  *             schema:
@@ -106,7 +81,7 @@ searchRouter.post('/search', requireJson, async (req, res) => {
   const query = { tenantId: req.tenantId, ...input };
 
   const chunks = await retrieve(query);
-  const logId = await logQuery('search', query, chunks);
+  const logId = await logQuery(query, chunks);
 
   res.json({ strategy: query.strategy, top_k: query.topK, chunks, log_id: logId });
 });

@@ -14,3 +14,12 @@ export const pool = new pg.Pool({
   // parameter, use pgvector.toSql(embedding).
   onConnect: (client) => pgvector.registerTypes(client),
 });
+
+// A connection that waits in the pool can be closed from the other side: the database
+// restarts, or the network drops. node-postgres reports that as an "error" event on the
+// pool, and an "error" event that nobody listens to ends the whole process. Nothing has
+// to be done about it: the pool has dropped that connection, and the next query opens a
+// new one.
+pool.on('error', (err) => {
+  console.error(`A database connection was lost: ${err.message}`);
+});

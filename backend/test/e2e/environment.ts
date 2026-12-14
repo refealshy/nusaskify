@@ -18,16 +18,22 @@ import { config } from '../../src/config.js';
 export const TENANT = 'nus-hr';
 export const OTHER_TENANT = 'acme';
 
-// The numbers the checks expect (chunk counts, sizes, the length of a vector) belong to
-// these settings, so a .env with other values must not change them. The upload limit is
-// small so that "file too large" can be tried with a small file.
+// The numbers the checks expect (chunk counts, sizes, the length of a vector, scores,
+// what the chat model answers) belong to these settings, so a .env with other values
+// must not change them. The upload limit is small so that "file too large" can be tried
+// with a small file.
 export const SETTINGS = {
   embeddingModel: 'qwen3-embedding:0.6b',
   embeddingDim: 1024,
+  chatModel: 'qwen3:4b-instruct',
   chunkMaxChars: 1200,
   chunkMinChars: 100,
   searchTopK: 5,
+  askMinScore: 0.35,
+  askContextChars: 8000,
+  chatContextTokens: 4096,
   maxUploadBytes: 1024 * 1024,
+  maxDocumentChars: 1_000_000,
 } satisfies Partial<typeof config>;
 
 // Long enough for the slowest upload on a machine without a graphics card.
@@ -89,17 +95,33 @@ export type FoundChunkJson = {
   content: string;
 };
 
+/** What the app sent to the chat model in one call. */
+export type ChatCall = {
+  model: string;
+  messages: { role: string; content: string }[];
+  format?: unknown;
+  think?: unknown;
+  options?: Record<string, unknown>;
+};
+
 /**
  * Stands where Ollama stands: the app is given this address instead of the real one.
  * Normally every request is passed on unchanged. A check can make it fail, to see what
- * the API does when the models are not there.
+ * the API does when the models are not there, or make it reply in place of the chat
+ * model, to see what the API does with a reply the real model seldom gives.
  */
 export type OllamaStandIn = {
   /** As if Ollama were not running: every connection is dropped. */
   cutOff(): void;
   /** As if the model stopped half-way: this many embedding calls still work, the later ones fail. */
   failEmbeddingsAfter(calls: number): void;
-  /** Back to passing every request on. */
+  /** As if the chat model stopped: every chat call fails. */
+  failChat(): void;
+  /** The chat model is not asked: every chat call gets this text as its reply. */
+  replyToChat(content: string, doneReason?: string): void;
+  /** The chat calls the app made since the last restore(), in order. */
+  chatCalls(): ChatCall[];
+  /** Back to passing every request on, with no chat call on record. */
   restore(): void;
 };
 
@@ -304,6 +326,12 @@ async function createScratchDatabase(databaseUrl: string) {
 async function startOllamaStandIn(ollamaHost: string) {
   let isCutOff = false;
   let embeddingCallsLeft = Infinity;
+  let chatFails = false;
+  let chatReply: { content: string; doneReason: string } | null = null;
+  let chatCalls: ChatCall[] = [];
+  // What Ollama itself answers when a model crashes.
+  const modelStopped = (res: ServerResponse) =>
+    res.writeHead(500, JSON_TYPE).end(JSON.stringify({ error: 'model runner has unexpectedly stopped' }));
 
   async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (isCutOff) throw new Error('cut off');
@@ -314,11 +342,30 @@ async function startOllamaStandIn(ollamaHost: string) {
 
     if (req.url === '/api/embed') {
       if (embeddingCallsLeft === 0) {
-        // What Ollama itself answers when the model crashes.
-        res.writeHead(500, JSON_TYPE).end(JSON.stringify({ error: 'model runner has unexpectedly stopped' }));
+        modelStopped(res);
         return;
       }
       embeddingCallsLeft -= 1;
+    }
+    if (req.url === '/api/chat') {
+      const call = JSON.parse(body.toString('utf8')) as ChatCall;
+      chatCalls.push(call);
+      if (chatFails) {
+        modelStopped(res);
+        return;
+      }
+      if (chatReply) {
+        // The fields of a real reply that the app reads.
+        const reply = {
+          model: call.model,
+          created_at: new Date().toISOString(),
+          message: { role: 'assistant', content: chatReply.content },
+          done: true,
+          done_reason: chatReply.doneReason,
+        };
+        res.writeHead(200, JSON_TYPE).end(JSON.stringify(reply));
+        return;
+      }
     }
 
     const passedOn = await fetch(ollamaHost + req.url, {
@@ -345,9 +392,19 @@ async function startOllamaStandIn(ollamaHost: string) {
     failEmbeddingsAfter: (calls: number) => {
       embeddingCallsLeft = calls;
     },
+    failChat: () => {
+      chatFails = true;
+    },
+    replyToChat: (content: string, doneReason = 'stop') => {
+      chatReply = { content, doneReason };
+    },
+    chatCalls: () => chatCalls,
     restore: () => {
       isCutOff = false;
       embeddingCallsLeft = Infinity;
+      chatFails = false;
+      chatReply = null;
+      chatCalls = [];
     },
     stop: async () => {
       server.close();

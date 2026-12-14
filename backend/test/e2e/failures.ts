@@ -33,7 +33,10 @@ export function failureChecks({ api, upload, store, sql, reset, fixture, ollama,
   afterEach(() => {
     ollama.restore();
     app.config.embeddingModel = SETTINGS.embeddingModel;
+    app.config.chatModel = SETTINGS.chatModel;
   });
+  const askAboutLeave = () =>
+    api('POST', '/api/ask', { json: { question: 'How many days of annual leave do employees get?', document_ids: [leave.id] } });
 
   test('the embedding model is not pulled: an upload gets 503 that names the model, and the failure is logged', async (t) => {
     const log = serverLog(t);
@@ -79,8 +82,57 @@ export function failureChecks({ api, upload, store, sql, reset, fixture, ollama,
     assertError(await uploadSickLeave(), 503, 'embedding_unavailable');
   });
 
-  test('none of the failed uploads left anything in the database', async () => {
+  test('the chat model is not pulled: a question gets 503 that names the model', async (t) => {
+    const log = serverLog(t);
+    app.config.chatModel = 'no-such-model';
+    const res = await askAboutLeave();
+    assertError(res, 503, 'chat_unavailable');
+    assert.match(res.body.error.message, /"no-such-model"/);
+    assert.equal(log.mock.callCount(), 1);
+  });
+
+  test('the chat model is not pulled: the health check says which model is missing', async () => {
+    app.config.chatModel = 'no-such-model';
+    const res = await api('GET', '/api/health', { tenant: null });
+    assert.equal(res.status, 503);
+    assert.deepEqual(res.body.ollama.missing, ['no-such-model']);
+  });
+
+  test('the chat model stops while it writes the answer: a question gets 503', async (t) => {
+    serverLog(t);
+    ollama.failChat();
+    assertError(await askAboutLeave(), 503, 'chat_unavailable');
+    assert.equal(ollama.chatCalls().length, 1); // retrieval worked, and the model was asked
+  });
+
+  test('Ollama is not running: a question gets 503 at its first step, the embedding of the question', async (t) => {
+    serverLog(t);
+    ollama.cutOff();
+    assertError(await askAboutLeave(), 503, 'embedding_unavailable');
+  });
+
+  test('none of the failed requests left anything in the database, the query log included', async () => {
     assert.deepEqual(await count(), stored);
+  });
+
+  test('the database closes the connections the API holds: the API stays up and serves the next request', async (t) => {
+    const log = serverLog(t);
+    // After this request the API keeps its connection open, waiting for the next query.
+    assert.equal((await api('GET', '/api/documents')).status, 200);
+
+    // What a restart of the database does to every connection but the one of this check.
+    const [{ closed }] = await sql<{ closed: number }>(
+      `SELECT count(*)::int AS closed
+       FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+             WHERE datname = current_database() AND pid <> pg_backend_pid()) AS terminated`,
+    );
+    assert.ok(closed >= 1, 'the API held no connection');
+    await new Promise((resolve) => setTimeout(resolve, 300)); // until the API has noticed
+
+    assert.ok(log.mock.callCount() >= 1, 'the lost connection was not reported');
+    const res = await api('GET', '/api/documents');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.documents.length, stored.documents);
   });
 
   test('a failure while the chunks are written undoes the whole upload: the version in effect stays in effect', async () => {
