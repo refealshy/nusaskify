@@ -49,10 +49,13 @@ Every setting has a default that matches the steps above. To change one, copy `.
 | `pnpm build` | Type-check and build both apps |
 | `pnpm typecheck` | Type-check both apps |
 | `pnpm test` | Unit tests of the backend: parsing, chunking, validation (no database or Ollama needed) |
+| `pnpm test:e2e` | End-to-end checks of the whole API, run for real: upload, versions, tenants, search, both chunking strategies, failures (needs `pnpm db:up` and Ollama with both models) |
 | `pnpm db:up` / `pnpm db:down` | Start / stop the database container (data is kept) |
 | `pnpm db:psql` | Open `psql` in the database |
 
 The SQL files in `db/init/` run only when the database volume is first created. After changing them, recreate the database with `docker compose down -v` then `pnpm db:up`. This deletes all data.
+
+`pnpm test:e2e` does not touch your documents. It creates a database of its own next to the real one (the same name plus `_e2e`), fills it through the API and drops it at the end. It starts the API itself, on a free port, so `pnpm dev` does not have to be running. It takes about a minute, longer when Ollama runs without a GPU.
 
 ## Project structure
 
@@ -71,7 +74,8 @@ backend/               Express API
   src/middleware/      request middleware (tenant from the X-Tenant-Id header, JSON body)
   src/routes/          one file per group of endpoints
   src/ingestion/       upload pipeline: parse (PDF, DOCX) -> chunk (semantic and structure-based) -> embed -> store
-  test/                unit tests, and the sample files they read (test/fixtures)
+  test/                unit tests (*.test.ts), and the sample files the tests read (test/fixtures)
+  test/e2e/            end-to-end checks, one file per part; run.ts runs them, environment.ts sets up what they run against
 frontend/              React app; /api requests are proxied to the backend
 db/init/               SQL run when the database is first created: pgvector, then the tables
 compose.yaml           Postgres 18 + pgvector
