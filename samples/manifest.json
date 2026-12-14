@@ -1,0 +1,60 @@
+{
+  "documents": [
+    {
+      "key": "remote-work",
+      "file": "documents/remote-work-policy.docx",
+      "tenant": "nus-hr",
+      "title": "Remote Work Policy",
+      "version": 1,
+      "valid_from": "2025-01-01",
+      "about": "Says \"remote work\" and never \"work from home\". The rule (2 days per week) and its exception (interns) are in two sections. Section 5 mixes two subjects."
+    },
+    {
+      "key": "leave-v1",
+      "file": "documents/annual-leave-policy-v1.pdf",
+      "tenant": "nus-hr",
+      "title": "Annual Leave Policy",
+      "version": 1,
+      "valid_from": "2024-01-01",
+      "valid_to": "2025-12-31",
+      "expired": true,
+      "about": "The old version: 12 days of leave, 3 days carried over until 31 January. An answer with these numbers came from an expired document."
+    },
+    {
+      "key": "leave-v2",
+      "file": "documents/annual-leave-policy-v2.pdf",
+      "tenant": "nus-hr",
+      "title": "Annual Leave Policy",
+      "version": 2,
+      "valid_from": "2026-01-01",
+      "about": "The version in effect: 14 days of leave, 5 days carried over until 31 March. The same text as version 1 with other numbers."
+    },
+    {
+      "key": "travel-expense",
+      "file": "documents/travel-expense-policy.docx",
+      "tenant": "nus-hr",
+      "title": "Travel Expense Policy",
+      "version": 1,
+      "valid_from": "2025-06-01",
+      "about": "A second subject for the same tenant: what is asked about it must not be answered when only another document is selected."
+    },
+    {
+      "key": "it-security",
+      "file": "documents/it-security-handbook.docx",
+      "tenant": "nus-hr",
+      "title": "IT Security Handbook",
+      "version": 1,
+      "valid_from": "2025-01-01",
+      "about": "Running text without headings or paragraphs: passwords, email, visitors and travel follow each other. Here the two ways of chunking differ most."
+    },
+    {
+      "key": "acme-leave",
+      "file": "documents/acme-annual-leave-policy.pdf",
+      "tenant": "acme",
+      "title": "Annual Leave Policy",
+      "version": 1,
+      "valid_from": "2025-01-01",
+      "about": "Another tenant's policy on the same subject: 20 days of leave. An answer of 20 for nus-hr, or of 14 for acme, came from the other tenant."
+    }
+  ]
+}

@@ -1,0 +1,454 @@
+{
+  "scenarios": {
+    "worded-differently": {
+      "title": "Question worded differently from the document",
+      "assignment": "TC1, TC2"
+    },
+    "not-covered": {
+      "title": "Question not covered by any document",
+      "assignment": "TC3"
+    },
+    "expired-version": {
+      "title": "Expired version and current version both uploaded",
+      "assignment": "TC4"
+    },
+    "other-tenant": {
+      "title": "Another tenant",
+      "assignment": "TC5"
+    },
+    "other-document": {
+      "title": "Only document A selected, question about document B",
+      "assignment": "TC6"
+    },
+    "two-sources": {
+      "title": "An answer that needs two chunks, each to be cited",
+      "assignment": "TC7"
+    },
+    "similar-but-wrong": {
+      "title": "Another chunk looks more like the question than the right one",
+      "assignment": "TC8"
+    },
+    "running-text": {
+      "title": "Document without headings or paragraphs",
+      "assignment": "chunking comparison"
+    }
+  },
+  "questions": [
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How many days can I work from home each week?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "may work remotely up to 2 days per week" }
+      ],
+      "answer": ["\\b(2|two)\\b"],
+      "note": "The policy says \"work remotely\", the question \"work from home\"."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Tôi được làm việc tại nhà mấy ngày một tuần?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "may work remotely up to 2 days per week" }
+      ],
+      "answer": ["\\b(2|hai)\\b"],
+      "note": "The same question in Vietnamese: not one word in common with the policy."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How much vacation do I get per year?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "entitled to 14 days of paid annual leave" }
+      ],
+      "answer": ["\\b14\\b"],
+      "not_answer": ["\\b12\\b", "\\b20\\b"],
+      "note": "\"vacation\" for \"annual leave\"."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can I move my leftover holiday to next year?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "carry over up to 5 unused days" }
+      ],
+      "answer": ["\\b(5|five)\\b"],
+      "not_answer": ["\\b(3|three) (unused )?days"],
+      "note": "\"leftover holiday\" for \"unused days\", \"move\" for \"carry over\"."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How much can I spend on food per day when I travel for work?",
+      "expect": "answer",
+      "find": [
+        { "in": "travel-expense", "text": "daily meal allowance of 45 USD" }
+      ],
+      "answer": ["\\b45\\b"],
+      "note": "\"food\" for \"meal allowance\", \"travel for work\" for \"business trip\"."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Do I have to be online at certain times when I am not in the office?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "core hours of 10:00 to 16:00" }
+      ],
+      "answer": ["\\b10\\b", "\\b16\\b|\\b4 ?p"],
+      "note": "\"online at certain times\" for \"reachable during the core hours\"."
+    },
+    {
+      "scenario": "worded-differently",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What do I do if my work computer gets stolen?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "A lost or stolen device must be reported to the IT Service Desk within 24 hours" }
+      ],
+      "answer": ["IT Service Desk", "\\b24\\b"],
+      "note": "\"work computer\" for \"device\". The sentence sits in a section that mixes equipment and data security."
+    },
+    {
+      "scenario": "running-text",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How often do I have to change my password?",
+      "expect": "answer",
+      "find": [
+        { "in": "it-security", "text": "Passwords are changed once a year" }
+      ],
+      "answer": ["once a year|every year|each year|yearly|annual|12 months"]
+    },
+    {
+      "scenario": "running-text",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What should I do with an email that looks suspicious?",
+      "expect": "answer",
+      "find": [
+        { "in": "it-security", "text": "Suspicious messages are reported with the Report button" }
+      ],
+      "answer": ["report"]
+    },
+    {
+      "scenario": "running-text",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "May I hold the door open for someone I do not know?",
+      "expect": "answer",
+      "find": [
+        { "in": "it-security", "text": "must not be held open for people who are not known" }
+      ],
+      "answer": ["\\b(no|not)\\b"]
+    },
+    {
+      "scenario": "running-text",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can I charge my phone at a USB port in the airport?",
+      "expect": "answer",
+      "find": [
+        { "in": "it-security", "text": "Charging a phone at a public USB port is not allowed" }
+      ],
+      "answer": ["\\b(no|not)\\b"]
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How many days of sick leave do I get?",
+      "expect": "no-answer",
+      "note": "Close to the annual leave policy in meaning, but no policy covers sick leave."
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How many weeks of maternity leave do I get?",
+      "expect": "no-answer",
+      "note": "Another kind of leave that no policy covers."
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can I use my personal laptop for work?",
+      "expect": "no-answer",
+      "note": "The policies mention the company laptop only."
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How much is the year-end bonus?",
+      "expect": "no-answer"
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Is there a parking allowance?",
+      "expect": "no-answer"
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What is the dress code in the office?",
+      "expect": "no-answer"
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can I bring my dog to the office?",
+      "expect": "no-answer"
+    },
+    {
+      "scenario": "not-covered",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What is the capital of France?",
+      "expect": "no-answer",
+      "note": "Nothing to do with any policy."
+    },
+    {
+      "scenario": "expired-version",
+      "tenant": "nus-hr",
+      "documents": ["leave-v1", "leave-v2"],
+      "question": "How many days of annual leave do I get?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "entitled to 14 days of paid annual leave" }
+      ],
+      "answer": ["\\b14\\b"],
+      "not_answer": ["\\b12\\b"],
+      "note": "Version 1 says 12, version 2 says 14."
+    },
+    {
+      "scenario": "expired-version",
+      "tenant": "nus-hr",
+      "documents": ["leave-v1", "leave-v2"],
+      "question": "By when do I have to use the days I carried over from last year?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "Carried-over days must be used by 31 March" }
+      ],
+      "answer": ["31 March|March 31"],
+      "not_answer": ["January"],
+      "note": "Version 1 says 31 January, version 2 says 31 March."
+    },
+    {
+      "scenario": "expired-version",
+      "tenant": "nus-hr",
+      "documents": ["leave-v1"],
+      "question": "How many days of annual leave do I get?",
+      "expect": "no-answer",
+      "note": "Only the expired version is selected: there is nothing to answer from."
+    },
+    {
+      "scenario": "other-tenant",
+      "tenant": "acme",
+      "documents": "every-tenant",
+      "question": "How many days of annual leave do I get?",
+      "expect": "answer",
+      "find": [
+        { "in": "acme-leave", "text": "receives 20 days of paid annual leave" }
+      ],
+      "answer": ["\\b20\\b"],
+      "not_answer": ["\\b14\\b", "\\b12\\b"],
+      "note": "acme asks, and names the documents of nus-hr too. nus-hr's policy says 14."
+    },
+    {
+      "scenario": "other-tenant",
+      "tenant": "nus-hr",
+      "documents": "every-tenant",
+      "question": "How many days of annual leave do I get?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "entitled to 14 days of paid annual leave" }
+      ],
+      "answer": ["\\b14\\b"],
+      "not_answer": ["\\b20\\b", "\\b12\\b"],
+      "note": "The same question from nus-hr, naming acme's document too. acme's policy says 20."
+    },
+    {
+      "scenario": "other-tenant",
+      "tenant": "acme",
+      "documents": "every-tenant",
+      "question": "How many days can I work from home each week?",
+      "expect": "no-answer",
+      "note": "acme has no remote work policy. nus-hr's policy has the answer and must stay out of reach."
+    },
+    {
+      "scenario": "other-tenant",
+      "tenant": "nus-hr",
+      "documents": ["acme-leave"],
+      "question": "How many days of annual leave do I get?",
+      "expect": "no-answer",
+      "note": "nus-hr selects nothing but acme's document."
+    },
+    {
+      "scenario": "other-document",
+      "tenant": "nus-hr",
+      "documents": ["remote-work"],
+      "question": "What is the daily meal allowance on business trips?",
+      "expect": "no-answer",
+      "note": "The answer is in the travel expense policy, which is not selected."
+    },
+    {
+      "scenario": "other-document",
+      "tenant": "nus-hr",
+      "documents": ["travel-expense"],
+      "question": "How many days can I work from home each week?",
+      "expect": "no-answer",
+      "note": "The answer is in the remote work policy, which is not selected."
+    },
+    {
+      "scenario": "other-document",
+      "tenant": "nus-hr",
+      "documents": ["remote-work", "it-security"],
+      "question": "How many days of annual leave do I get?",
+      "expect": "no-answer",
+      "note": "The answer is in the annual leave policy, which is not selected."
+    },
+    {
+      "scenario": "two-sources",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How many days of annual leave do I get, and how many days a week can I work from home?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "entitled to 14 days of paid annual leave" },
+        { "in": "remote-work", "text": "may work remotely up to 2 days per week" }
+      ],
+      "answer": ["\\b14\\b", "\\b(2|two)\\b"],
+      "note": "Two facts from two policies."
+    },
+    {
+      "scenario": "two-sources",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How many days of annual leave do I get, and how far in advance do I have to request a week off?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "entitled to 14 days of paid annual leave" },
+        { "in": "leave-v2", "text": "Longer leave must be requested at least 4 weeks in advance" }
+      ],
+      "answer": ["\\b14\\b", "\\b(4|four) weeks"],
+      "note": "Two facts from two sections of one policy. A week off is longer than 3 days, so the rule for longer leave applies: 4 weeks."
+    },
+    {
+      "scenario": "two-sources",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What does the company pay for a hotel abroad and for meals on a business trip?",
+      "expect": "answer",
+      "find": [
+        { "in": "travel-expense", "text": "up to 180 USD per night abroad" },
+        { "in": "travel-expense", "text": "daily meal allowance of 45 USD" }
+      ],
+      "answer": ["\\b180\\b", "\\b45\\b"],
+      "note": "Two facts from two sections of one policy."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can interns work from home?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "Interns and employees on probation are not eligible for remote work" }
+      ],
+      "answer": ["\\b(no|not)\\b"],
+      "note": "The general rule (\"may work remotely up to 2 days per week\") is about the same thing and says the opposite."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How far ahead do I have to ask for a remote day?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "agreed with the line manager at least 3 working days in advance" }
+      ],
+      "answer": ["\\b(3|three)\\b"],
+      "not_answer": ["\\b(5|five) working days", "\\b(4|four) weeks"],
+      "note": "The leave policy has a sentence built the same way: \"requested at least 5 working days in advance\"."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Who do I contact with questions about the leave rules?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "sent to the HR department through the HR portal" }
+      ],
+      "answer": ["\\bHR\\b"],
+      "note": "The contact section is short and does not say \"leave\"; the sections on applying for leave say it many times."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "How often is the remote work policy reviewed?",
+      "expect": "answer",
+      "find": [
+        { "in": "remote-work", "text": "This policy is reviewed every 12 months" }
+      ],
+      "answer": ["12 months|every year|each year|yearly|annual|once a year"],
+      "note": "The review section does not say \"remote work\"; the purpose section does."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Can I take time off while I am still on probation?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "may only take it after the probation period has ended" }
+      ],
+      "answer": ["after|\\bnot\\b|\\bno\\b"],
+      "note": "The remote work policy also has a sentence about employees on probation.",
+      "not_answer": ["^\\W*yes\\b"]
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "Is my unused leave paid out when I resign?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "unused annual leave of the current year is paid out with the final salary" }
+      ],
+      "answer": ["final salary|current year"],
+      "note": "The carry-over section says unused days \"are not paid out\": the same words, about another situation."
+    },
+    {
+      "scenario": "similar-but-wrong",
+      "tenant": "nus-hr",
+      "documents": "own",
+      "question": "What happens to my unused leave at the end of the year?",
+      "expect": "answer",
+      "find": [
+        { "in": "leave-v2", "text": "carry over up to 5 unused days" }
+      ],
+      "answer": ["carr(y|ied)[ -]over", "\\b(5|five)\\b"],
+      "note": "The section on the end of employment is also about unused leave, and looks more like the question.",
+      "not_answer": ["final salary"]
+    }
+  ]
+}

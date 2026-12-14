@@ -123,7 +123,10 @@ async function askChatModel(messages: Message[]): Promise<string> {
       format: REPLY_FORMAT,
       think: false, // no reasoning out loud before the reply: it is slow, and the reply is short
       options: {
-        temperature: 0, // the most likely word every time: the same question gets the same answer
+        // The most likely word every time, so the same question nearly always gets the same
+        // answer. Not always: the model's arithmetic is not exact to the last digit, and
+        // when two words are almost equally likely, either can come out on top.
+        temperature: 0,
         num_ctx: config.chatContextTokens,
         num_predict: MAX_REPLY_TOKENS,
       },

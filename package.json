@@ -8,6 +8,8 @@
     "typecheck": "pnpm --recursive run typecheck",
     "test": "pnpm --recursive run test",
     "test:e2e": "pnpm --recursive run test:e2e",
+    "samples:load": "pnpm --recursive run samples:load",
+    "samples:questions": "pnpm --recursive run samples:questions",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:psql": "docker compose exec db psql -U postgres -d nusaskify"
